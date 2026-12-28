@@ -1,7 +1,7 @@
 // 管理後台：網址 #todo #projects #p-專案id #v-影片id #notes #archive
 let D, V, filter = { p: '', s: '' };
 const call = async (a, d = {}) => { try { return await api(a, { ...d, s: keep.get('s') || 'x' }); } catch (e) { if (e.login) { keep.set('s', ''); login(); } throw e; } };
-const act = async (a, d, msg) => { try { await call(a, d); await load(); msg && toast(msg); } catch (e) { toast(e.message); } };
+const act = async (a, d, msg) => { try { await call(a, d); await load(); msg && toast(msg); } catch (e) { toast(e.message); D && !e.login && draw(); } };
 const save = (a, d, msg) => call(a, d).then(async r => { await load(); msg && toast(msg); return r; });
 const P = id => D.projects.find(p => p.id === id), top1 = v => v.versions[0], url = (p, v) => new URL('r/', location.href.split('#')[0]).href + '#' + p.k + (v ? '/' + v.id : '');
 const live = v => !v.hidden && P(v.project) && !P(v.project).archived && top1(v), openC = v => v.comments.filter(c => !c.done && c.n === top1(v).n), okd = v => v.approvals.filter(a => a.n === top1(v).n);
@@ -11,7 +11,7 @@ function login() {
     el('h1', { style: 'font-size:32px' }, '影片確認中心'), el('label', { style: 'margin-top:28px' }, '後台密碼', el('input', { id: 'pw', type: 'password', required: true, autocomplete: 'current-password' })), el('button.btn', { type: 'submit' }, '登入'), err,
     el('div.help', {}, el('b', {}, '忘記密碼？'), el('ol', {}, ['打開「影片確認中心」試算表', '點上方的「擴充功能」→「Apps Script」', '點最左邊的齒輪圖示（專案設定）', '滑到最下面的「指令碼屬性」', '「密碼」那一列右邊的值就是了'].map(x => el('li', {}, x))))));
 }
-async function load() { D = await call('全部'); $('nav').hidden = false; draw(); }
+async function load() { D = await call('全部'); purge(D.videos); $('nav').hidden = false; draw(); }
 function groups() {
   const g = { edit: [], ok: [], wait: [] };
   for (const v of D.videos.filter(live)) if (v.status === '修改中') g.edit.push(v); else if (v.status === '待確認') (okd(v).length ? g.ok : g.wait).push(v);
@@ -83,7 +83,7 @@ function video(v) {
   if (!v) return none('找不到這支影片', '可能已經移除', el('a.btn', { href: '#projects' }, '看所有專案'));
   const p = P(v.project), t = top1(v), x = player(t.file), old = [...new Set(v.comments.map(c => c.n))].filter(n => n !== t.n).sort((a, b) => b - a); V = x.v;
   const cs = n => v.comments.filter(c => c.n === n).map(c => el('article.cm', {}, el('header', {}, el('button', { type: 'button', onclick: () => { V.currentTime = c.t; } }, el('time', {}, fmt(c.t))), el('b', {}, c.name), el('span.mut', {}, c.edited ? when(c.edited) + ' 編輯過' : when(c.created))), el('p', {}, c.body), c.reply && el('p.re', {}, '回覆：' + c.reply),
-    el('div', {}, el('button.link', { type: 'button', onclick: () => act('已處理', { id: c.id, on: !c.done }) }, c.done ? '改回沒處理' : '標記已處理'), el('button.link', { type: 'button', onclick: () => ask('回覆 ' + c.name, [{ id: 'reply', label: c.body, type: 'textarea', max: 1000, value: c.reply }], '送出回覆', o => save('回覆', { id: c.id, reply: o.reply }, '回覆好了')) }, c.reply ? '改回覆' : '回覆'), el('button.link', { type: 'button', onclick: () => dropNote(c) }, '刪除'), c.done && el('span.ok', { style: 'font-size:15px' }, '已處理'))));
+    el('div', {}, el('button.link', { type: 'button', onclick: e => { e.target.disabled = true; e.target.textContent = '處理中'; act('已處理', { id: c.id, on: !c.done }); } }, c.done ? '改回沒處理' : '標記已處理'), el('button.link', { type: 'button', onclick: () => ask('回覆 ' + c.name, [{ id: 'reply', label: c.body, type: 'textarea', max: 1000, value: c.reply }], '送出回覆', o => save('回覆', { id: c.id, reply: o.reply }, '回覆好了')) }, c.reply ? '改回覆' : '回覆'), el('button.link', { type: 'button', onclick: () => dropNote(c) }, '刪除'), c.done && el('span.ok', { style: 'font-size:15px' }, '已處理'))));
   const now = cs(t.n);
   return el('div.stage', {}, el('div.top', {}, el('p', {}, el('a.link', { href: '#p-' + p.id }, p.name)), el('h2', { style: 'font-size:28px;margin:0 0 16px' }, v.title, el('span', { style: 'font-weight:400;font-size:17px;margin-left:12px', className: v.status === '修改中' ? 'warn' : v.status === '已定案' ? 'ok' : 'mut' }, `V${t.n}，${v.status}`))), el('div', {}, x.box,
     el('div.bar', {}, el('button.btn', { type: 'button', onclick: () => ask(`上傳新版 V${t.n + 1}`, src, '上傳新版', (o, ui) => publish(o, { id: v.id }, ui, `V${t.n + 1} 上架了`), '更新後狀態會回到「待確認」，舊版和留言都會留著') }, '上傳新版'), v.status === '已定案' ? el('button.btn.ghost', { type: 'button', onclick: () => act('狀態', { id: v.id, status: '修改中' }, '重新開放修改') }, '重新開放修改') : el('button.btn.ghost', { type: 'button', onclick: () => final(v) }, '設為定案'), el('button.btn.ghost', { type: 'button', onclick: () => copy(url(p, v), '連結複製好了') }, '複製連結')),
@@ -94,7 +94,7 @@ function video(v) {
     el('section', {}, el('h2', {}, '歷次版本'), v.versions.map(o => el('div.cm', {}, el('header', {}, el('b', {}, 'V' + o.n), el('a.link', { href: `https://drive.google.com/file/d/${encodeURIComponent(o.file)}/view`, target: '_blank', rel: 'noopener', style: 'min-height:0' }, o.name), el('span.mut', {}, when(o.created))))))),
     el('div.panel', {}, el('header', {}, el('h2', {}, '留言'), el('span.sp'), aiBtn([v], 'button.btn')), now.length ? now : el('p.mut', {}, `V${t.n} 還沒有留言`), old.map(n => el('details', { style: 'margin-top:20px' }, el('summary', {}, `V${n} 的留言，${v.comments.filter(c => c.n === n).length} 則`), cs(n)))));
 }
-function dropNote(c) { ask('刪除 ' + c.name + ' 的留言', [], '刪除', () => save('刪除留言', { id: c.id }, '留言刪除了'), `${fmt(c.t)}　${c.body}`); }
+function dropNote(c) { ask('刪除 ' + c.name + ' 的留言', [], '刪除', async () => { await call('刪除留言', { id: c.id }); gone.add(c.id); purge(D.videos); draw(); toast('留言刪除了'); if (!D.videos.some(v => v.id === location.hash.slice(3) && v.comments.length)) load(); }, `${fmt(c.t)}　${c.body}`); }
 function notes() {
   const l = D.videos.flatMap(v => v.comments.map(c => ({ ...c, v, p: P(v.project) }))).filter(c => (!filter.p || c.p.id === filter.p) && (!filter.s || !!c.done === (filter.s === 'done'))).sort((a, b) => b.created - a.created);
   const sel = (k, o, n) => el('select', { 'aria-label': n, onchange: e => { filter[k] = e.target.value; draw(); } }, o.map(([a, b]) => el('option', { value: a, selected: filter[k] === a }, b)));
