@@ -23,9 +23,9 @@ function stage() {
   V.addEventListener('timeupdate', tick); V.addEventListener('seeked', tick);
   $('#m').replaceChildren(el('div.stage', {},
     el('div.top', {}, D.videos.length > 1 && el('p', {}, el('a.link', { href: '#' + k }, '所有影片')), el('h2', { style: 'font-size:28px;margin:0 0 16px' }, v.title, ' ', el('span.mut', { id: 'st', style: 'font-weight:400;font-size:17px' }))),
-    el('div', {}, p.box, v.chapters.length > 0 && chapters(v.chapters, V, seek),
+    el('div', {}, p.box,
       live ? el('div.bar', {}, el('button.btn', { id: 'cap', type: 'button', onclick: () => compose() }, '暫停並留言 00:00'), el('button.btn.ghost', { type: 'button', onclick: approve }, '這一版確認無誤'))
-        : el('p.mut', { style: 'margin-top:20px' }, v.status === '已定案' ? '這支影片已經定案' : `這是舊的 V${verN}，留言請切回 V${top}`), el('div', { id: 'ap' })),
+        : el('p.mut', { style: 'margin:20px 0' }, v.status === '已定案' ? '這支影片已經定案' : `這是舊的 V${verN}，留言請切回 V${top}`), v.chapters.length > 0 && chapters(v.chapters, V, seek), el('div', { id: 'ap', style: 'margin-top:14px' })),
     el('div.panel', {}, el('header', {}, el('h2', {}, '留言'), el('span.sp'), v.versions.length > 1 && el('select', { id: 'ver', 'aria-label': '版本', onchange: e => { verN = +e.target.value; stage(); } }, v.versions.map(x => el('option', { value: x.n, selected: x.n === verN }, `V${x.n}${x.n === top ? ' 最新版' : ''}`)))), el('div', { id: 'list' }))));
   refresh(); tick();
 }
