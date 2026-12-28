@@ -23,7 +23,7 @@ function player(file, onfail) { // 官方 API 直接播放；播不了就改用�
   box.append(v); return { box, v };
 }
 let toastT; function toast(m) { let t = $('#toast'); if (!t) document.body.append(t = el('div', { id: 'toast', role: 'status' })); t.textContent = m; t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3200); }
-async function copy(s, m) { try { await navigator.clipboard.writeText(s); toast(m); } catch { ask('請複製這段文字', [{ id: 'c', label: '連結', value: s }], '關閉', async () => {}); } }
+async function copy(s, m) { try { await navigator.clipboard.writeText(s); toast(m); } catch { ask('請複製這段文字', [{ id: 'c', label: '內容', type: 'textarea', rows: 8, value: s }], '關閉', async () => {}); } }
 function ask(title, fields, ok, done, note) { // 共用的對話視窗；done 的第二個參數可以更新按鈕文字，關掉視窗時會通知取消
   const d = el('dialog'), stop = new AbortController(), err = el('p.err', { role: 'alert' }), go = el('button.btn', { type: 'submit' }, ok);
   const f = el('form', { onsubmit: async e => { e.preventDefault(); const o = {}; for (const x of fields) { const i = f.querySelector('#d-' + x.id); o[x.id] = x.type === 'checkbox' ? i.checked : x.type === 'file' ? i.files[0] : i.value; } go.disabled = true; err.textContent = ''; try { await done(o, { say: m => go.textContent = m, signal: stop.signal }); d.close(); } catch (x) { err.textContent = x.message; } go.textContent = ok; go.disabled = false; } },
