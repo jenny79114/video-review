@@ -22,6 +22,16 @@ function player(file, onfail) { // 官方 API 直接播放；播不了就改用�
   v.addEventListener('error', () => { box.replaceChildren(el('iframe', { src: `https://drive.google.com/file/d/${encodeURIComponent(file)}/preview`, allow: 'fullscreen', title: '影片' })); onfail?.(); }, { once: true });
   box.append(v); return { box, v };
 }
+function numbered(l) { // 從章節名稱認出編號：一、 1. 第一章；全部都沒編號就照順序編
+  const D = '一二三四五六七八九', cn = s => /^\d+$/.test(s) ? +s : s.includes('十') ? (s[0] === '十' ? 1 : D.indexOf(s[0]) + 1) * 10 + (s.endsWith('十') ? 0 : D.indexOf(s.at(-1)) + 1) : D.indexOf(s) + 1;
+  const N = '([一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]|\\d{1,2})', A = new RegExp(`^第\\s*${N}\\s*[章節課集段][\\s、：:.．｜|-]*(.*)$`), B = new RegExp(`^${N}\\s*(?:[、．)）：:]|\\.(?!\\d))\\s*(.+)$`), C = /^([一二三四五六七八九十]{1,3})\s+(.+)$/;
+  const r = l.map(c => { const m = A.exec(c.name) || B.exec(c.name) || C.exec(c.name); return { t: c.t, no: m ? cn(m[1]) : 0, name: m && m[2] || c.name }; });
+  return r.some(x => x.no) ? r : r.map((x, i) => ({ ...x, no: i + 1 }));
+}
+function chapters(list, seek) { // 章節目錄；mark(秒) 標出正在播的那一章
+  const l = numbered(list), b = l.map(c => el('button', { type: 'button', onclick: () => seek(c.t) }, el('i', { ariaHidden: 'true' }, c.no || el('s')), el('span', {}, el('b', {}, c.name), el('small', {}, fmt(c.t))), el('em', {}, '播放中')));
+  const box = el('div.chaps', { style: `--rows:${Math.ceil(l.length / 2)}` }, b); return { box, mark: t => { const k = l.findLastIndex(c => c.t <= t + .05); b.forEach((x, i) => { x.classList.toggle('on', i === k); i === k ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'); }); } };
+}
 let toastT; function toast(m) { let t = $('#toast'); if (!t) document.body.append(t = el('div', { id: 'toast', role: 'status' })); t.textContent = m; t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3200); }
 async function copy(s, m) { try { await navigator.clipboard.writeText(s); toast(m); } catch { ask('請複製這段文字', [{ id: 'c', label: '內容', type: 'textarea', rows: 8, value: s }], '關閉', async () => {}); } }
 function ask(title, fields, ok, done, note) { // 共用的對話視窗；done 的第二個參數可以更新按鈕文字，關掉視窗時會通知取消
