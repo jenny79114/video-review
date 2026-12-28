@@ -4,7 +4,7 @@ const now = () => V && !V.error && V.isConnected ? V.currentTime : NaN;
 const chapterAt = (v, t) => [...v.chapters].reverse().find(c => c.t <= t);
 async function load(first) {
   const k = route()[0]; if (!k) return fail('這個連結不完整，請向影片負責人要一次連結');
-  try { D = await api('看', { k }); D.k = k; } catch (e) { if (first) fail(e.message); return; }
+  try { D = await api('看', { k }); D.k = k; purge(D.videos); } catch (e) { if (first) fail(e.message); return; }
   $('#pj').textContent = sp(D.project.name); document.title = sp(D.project.name) + ' 影片確認'; $('#due').textContent = D.project.due ? dueText(D.project.due) + '前請協助確認' : '';
   first ? show() : cur && refresh();
 }
@@ -58,11 +58,11 @@ function compose(c) { // 有 c 就是編輯自己的留言
 const boss = () => { const s = keep.get('s'); return parseInt(s) > Date.now() ? s : ''; }; // 這個瀏覽器登入過後台，就能刪每一則；真正的檢查在後端
 function drop(c) {
   const s = boss();
-  ask(s ? '刪除 ' + c.name + ' 的留言' : '刪除這則留言', [], '刪除', async () => { try { await api('刪除留言', s ? { s, id: c.id } : { k: route()[0], video: cur, n: verN, id: c.id, key: mine()[c.id] }); } catch (e) { if (e.login) { keep.set('s', ''); refresh(); throw new Error('後台登入過期了，請重新登入後台再刪'); } throw e; } const m = mine(); delete m[c.id]; keep.set('mine', JSON.stringify(m)); toast('留言刪除了'); await load(); }, `${fmt(c.t)}　${c.body}`);
+  ask(s ? '刪除 ' + c.name + ' 的留言' : '刪除這則留言', [], '刪除', async () => { try { await api('刪除留言', s ? { s, id: c.id } : { k: route()[0], video: cur, n: verN, id: c.id, key: mine()[c.id] }); } catch (e) { if (e.login) { keep.set('s', ''); refresh(); throw new Error('後台登入過期了，請重新登入後台再刪'); } throw e; } const m = mine(); delete m[c.id]; keep.set('mine', JSON.stringify(m)); gone.add(c.id); purge(D.videos); refresh(); toast('留言刪除了'); load(); }, `${fmt(c.t)}　${c.body}`);
 }
 function approve() {
   const open = vid().comments.filter(c => c.n === verN && !c.done).length;
-  ask(`確認 V${verN} 無誤`, [{ id: 'name', label: '您的姓名', value: keep.get('name'), required: true, max: 40 }], '確認無誤', async o => { await api('確認', { k: route()[0], video: cur, n: verN, name: o.name }); keep.set('name', o.name.trim()); toast('已經記下您的確認'); await load(); }, open ? `這一版還有 ${open} 則留言等待修改` : '會記下您的姓名、時間和版本');
+  ask(`確認 V${verN} 無誤`, [{ id: 'name', label: '您的姓名', value: keep.get('name'), required: true, max: 40 }], '確認無誤', async o => { await api('確認', { k: route()[0], video: cur, n: verN, name: o.name }); keep.set('name', o.name.trim()); toast('已經記下您的確認'); load(); }, open ? `這一版還有 ${open} 則留言等待修改` : '會記下您的姓名、時間和版本');
 }
 addEventListener('hashchange', () => { D && route()[0] === D.k ? show() : load(true); });
 load(true); setInterval(() => { if (!document.hidden && D) load(); }, 30000);
