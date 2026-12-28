@@ -36,7 +36,7 @@ function refresh() {
   const a = v.approvals.filter(x => x.n === verN); $('#ap').replaceChildren(...a.map(x => el('p.ok', {}, `${x.name} 已確認 V${x.n}，${when(x.created)}`)));
   const cs = v.comments.filter(c => c.n === verN), own = mine(), open = verN === v.versions[0].n && v.status !== '已定案', out = []; let last;
   for (const c of cs) { const ch = chapterAt(v, c.t)?.name; if (ch && ch !== last) out.push(el('p.chap', {}, last = ch));
-    out.push(el('article.cm', {}, el('header', {}, el('button', { type: 'button', onclick: () => seek(c.t) }, el('time', {}, fmt(c.t))), el('b', {}, c.name), el(c.done ? 'span.ok' : 'span.mut', {}, (c.edited ? '已編輯，' : '') + (c.done ? '已處理' : '等待修改'))), el('p', {}, c.body), c.reply && el('p.re', {}, '回覆：' + c.reply), open && !c.done && own[c.id] && el('div', {}, el('button.link', { type: 'button', onclick: () => compose(c) }, '編輯'), el('button.link', { type: 'button', onclick: () => drop(c) }, '刪除')))); }
+    out.push(el('article.cm', {}, el('header', {}, el('button', { type: 'button', onclick: () => seek(c.t) }, el('time', {}, fmt(c.t))), el('b', {}, c.name), el(c.done ? 'span.ok' : 'span.mut', {}, (c.edited ? '已編輯，' : '') + (c.done ? '已處理' : '等待修改'))), el('p', {}, c.body), c.reply && el('p.re', {}, '回覆：' + c.reply), (boss() || open && !c.done && own[c.id]) && el('div', {}, open && !c.done && own[c.id] && el('button.link', { type: 'button', onclick: () => compose(c) }, '編輯'), el('button.link', { type: 'button', onclick: () => drop(c) }, '刪除')))); }
   $('#list').replaceChildren(...(out.length ? out : [el('p.mut', { style: 'padding:14px 0' }, verN === v.versions[0].n && v.status !== '已定案' ? '還沒有留言，看到要調整的地方就按「暫停並留言」' : '這一版沒有留言')]));
 }
 function tick() { const t = now(), b = $('#cap'); if (b && !isNaN(t)) b.textContent = '暫停並留言 ' + fmt(t); }
@@ -55,8 +55,10 @@ function compose(c) { // 有 c 就是編輯自己的留言
   d.addEventListener('close', () => { if (!c) draft = sent ? '' : d.querySelector('#d-body').value; if (!isNaN(now()) && (!c || playing)) V.play().catch(() => {}); });
   d.querySelector(c || keep.get('name') ? '#d-body' : '#d-name').focus();
 }
+const boss = () => { const s = keep.get('s'); return parseInt(s) > Date.now() ? s : ''; }; // 這個瀏覽器登入過後台，就能刪每一則；真正的檢查在後端
 function drop(c) {
-  ask('刪除這則留言', [], '刪除', async () => { await api('刪除留言', { k: route()[0], video: cur, n: verN, id: c.id, key: mine()[c.id] }); const m = mine(); delete m[c.id]; keep.set('mine', JSON.stringify(m)); toast('留言刪除了'); await load(); }, `${fmt(c.t)}　${c.body}`);
+  const s = boss();
+  ask(s ? '刪除 ' + c.name + ' 的留言' : '刪除這則留言', [], '刪除', async () => { try { await api('刪除留言', s ? { s, id: c.id } : { k: route()[0], video: cur, n: verN, id: c.id, key: mine()[c.id] }); } catch (e) { if (e.login) { keep.set('s', ''); refresh(); throw new Error('後台登入過期了，請重新登入後台再刪'); } throw e; } const m = mine(); delete m[c.id]; keep.set('mine', JSON.stringify(m)); toast('留言刪除了'); await load(); }, `${fmt(c.t)}　${c.body}`);
 }
 function approve() {
   const open = vid().comments.filter(c => c.n === verN && !c.done).length;
