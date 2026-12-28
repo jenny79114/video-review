@@ -8,7 +8,8 @@ const live = v => !v.hidden && P(v.project) && !P(v.project).archived && top1(v)
 function login() {
   $('nav').hidden = true; const err = el('p.err', { role: 'alert' });
   $('#m').replaceChildren(el('form.login', { onsubmit: async e => { e.preventDefault(); err.textContent = ''; const b = e.submitter; b && (b.disabled = true); try { keep.set('s', (await api('登入', { password: $('#pw').value })).s); await load(); } catch (x) { err.textContent = x.message; } b && (b.disabled = false); } },
-    el('h1', { style: 'font-size:32px' }, '影片確認中心'), el('label', { style: 'margin-top:28px' }, '後台密碼', el('input', { id: 'pw', type: 'password', required: true, autocomplete: 'current-password' })), el('button.btn', { type: 'submit' }, '登入'), err));
+    el('h1', { style: 'font-size:32px' }, '影片確認中心'), el('label', { style: 'margin-top:28px' }, '後台密碼', el('input', { id: 'pw', type: 'password', required: true, autocomplete: 'current-password' })), el('button.btn', { type: 'submit' }, '登入'), err,
+    el('div.help', {}, el('b', {}, '忘記密碼？'), el('ol', {}, ['打開「影片確認中心」試算表', '點上方的「擴充功能」→「Apps Script」', '點最左邊的齒輪圖示（專案設定）', '滑到最下面的「指令碼屬性」', '「密碼」那一列右邊的值就是了'].map(x => el('li', {}, x))))));
 }
 async function load() { D = await call('全部'); $('nav').hidden = false; draw(); }
 function groups() {
