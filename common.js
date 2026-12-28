@@ -1,9 +1,11 @@
 // 兩個頁面共用的小工具
 const $ = s => document.querySelector(s);
+// 中文和英文、數字之間空半格；只影響顯示，存的內容和編輯框裡的字都不變
+const sp = s => String(s).replace(/([\u3400-\u9fff])(?=[A-Za-z0-9])/g, '$1 ').replace(/([A-Za-z0-9%])(?=[\u3400-\u9fff])/g, '$1 ');
 const el = (tag, p = {}, ...kids) => { // 內容一律當純文字放入，不會被當成程式碼
   const [t, ...c] = tag.split('.'), e = document.createElement(t || 'div'); if (c.length) e.className = c.join(' ');
   for (const [k, v] of Object.entries(p)) if (v != null && v !== false) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && k !== 'list' ? e[k] = v : e.setAttribute(k, v === true ? '' : v);
-  e.append(...kids.flat(9).filter(x => x != null && x !== false)); return e;
+  e.append(...kids.flat(9).filter(x => x != null && x !== false).map(x => x instanceof Node ? x : sp(x))); return e;
 };
 const fmt = t => { t = Math.floor(t || 0); const p = x => String(x).padStart(2, '0'); return (t >= 3600 ? Math.floor(t / 3600) + ':' : '') + p(Math.floor(t / 60) % 60) + ':' + p(t % 60); };
 const parseTime = s => { s = String(s).trim().replace(/：/g, ':'); if (/^\d{3,4}$/.test(s)) s = s.slice(0, -2) + ':' + s.slice(-2); if (!/^\d+(:\d{1,2}){0,2}$/.test(s)) return NaN; return s.split(':').reduce((a, b) => a * 60 + +b, 0); };
@@ -28,11 +30,11 @@ function chapters(l, v, noplay) { // 章節目錄：點了就從那一章開始�
   const box = el('div.chaps', {}, b), mark = () => { const k = l.findLastIndex(c => c.t <= v.currentTime + .05); box.classList.toggle('playing', !v.paused && !v.ended); b.forEach((x, i) => { x.classList.toggle('on', i === k); i === k ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'); }); };
   ['timeupdate', 'seeking', 'play', 'pause', 'ended'].forEach(e => v.addEventListener(e, mark)); mark(); return box;
 }
-let toastT; function toast(m) { let t = $('#toast'); if (!t) document.body.append(t = el('div', { id: 'toast', role: 'status' })); t.textContent = m; t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3200); }
+let toastT; function toast(m) { let t = $('#toast'); if (!t) document.body.append(t = el('div', { id: 'toast', role: 'status' })); t.textContent = sp(m); t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3200); }
 async function copy(s, m) { try { await navigator.clipboard.writeText(s); toast(m); } catch { ask('請複製這段文字', [{ id: 'c', label: '內容', type: 'textarea', rows: 8, value: s }], '關閉', async () => {}); } }
 function ask(title, fields, ok, done, note) { // 共用的對話視窗；done 的第二個參數可以更新按鈕文字，關掉視窗時會通知取消
   const d = el('dialog'), stop = new AbortController(), err = el('p.err', { role: 'alert' }), go = el('button.btn', { type: 'submit' }, ok);
-  const f = el('form', { onsubmit: async e => { e.preventDefault(); const o = {}; for (const x of fields) { const i = f.querySelector('#d-' + x.id); o[x.id] = x.type === 'checkbox' ? i.checked : x.type === 'file' ? i.files[0] : i.value; } go.disabled = true; err.textContent = ''; try { await done(o, { say: m => go.textContent = m, signal: stop.signal }); d.close(); } catch (x) { err.textContent = x.message; } go.textContent = ok; go.disabled = false; } },
+  const f = el('form', { onsubmit: async e => { e.preventDefault(); const o = {}; for (const x of fields) { const i = f.querySelector('#d-' + x.id); o[x.id] = x.type === 'checkbox' ? i.checked : x.type === 'file' ? i.files[0] : i.value; } go.disabled = true; err.textContent = ''; try { await done(o, { say: m => go.textContent = m, signal: stop.signal }); d.close(); } catch (x) { err.textContent = sp(x.message); } go.textContent = ok; go.disabled = false; } },
     el('h2', {}, title), note && el('p.mut', {}, note),
     fields.map(x => { const a = { id: 'd-' + x.id, required: x.required, placeholder: x.placeholder || '', maxLength: x.max || 5000 };
       const i = x.type === 'textarea' ? el('textarea', { ...a, rows: x.rows || 5 }) : x.type === 'select' ? el('select', { id: a.id }, x.options.map(([v, n]) => el('option', { value: v }, n))) : el('input', x.type === 'checkbox' ? { id: a.id, type: 'checkbox' } : { ...a, type: x.type || 'text', ...(x.accept && { accept: x.accept }), onchange: x.change && (e => x.change(e.target, f)) });

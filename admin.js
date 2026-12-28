@@ -73,7 +73,7 @@ const newV = p => el('button.btn', { type: 'button', onclick: () => { const l = 
   ask('新增影片', [!p && { id: 'project', label: '專案', type: 'select', options: l.map(x => [x.id, x.name]) }, ...src.slice(0, 1), { id: 'title', label: '影片名稱', required: true, max: 80 }, ...src.slice(1)].filter(Boolean), '上架', async (o, ui) => { const r = await publish(o, { project: p?.id || o.project }, ui, '影片上架了'); location.hash = 'v-' + r.id; }, '從電腦選的影片，會自動放進雲端硬碟的專案資料夾'); } }, '新增影片');
 function brief(l) { // 把目前版本還沒處理的留言整理成可以直接貼給 Claude 或 Codex 的修改需求
   let k = 0; const one = v => { const t = top1(v), c = openC(v).sort((a, b) => a.t - b.t);
-    return [`## ${P(v.project).name}｜${v.title}`, `目前版本：V${t.n}，影片檔名：${t.name}`, '', ...c.flatMap(c => { const h = v.chapters.filter(x => x.t <= c.t).at(-1); return [`${++k}. [${fmt(c.t)}]${h ? `（${h.name}）` : ''}`, `   ${c.name}的意見：${c.body.replace(/\n/g, '\n   ')}`, ...(c.reply ? [`   我的補充：${c.reply.replace(/\n/g, '\n   ')}`] : []), '']; })].join('\n'); };
+    return [`## ${P(v.project).name}｜${v.title}`, `目前版本：V${t.n}，影片檔名：${t.name}`, '', ...c.flatMap(c => { const h = v.chapters.filter(x => x.t <= c.t).at(-1); return [`${++k}. [${fmt(c.t)}]${h ? `（${h.name}）` : ''}`, `   ${sp(c.name + '的意見')}：${c.body.replace(/\n/g, '\n   ')}`, ...(c.reply ? [`   我的補充：${c.reply.replace(/\n/g, '\n   ')}`] : []), '']; })].join('\n'); };
   const body = l.map(one).join('\n');
   return `請依照下面的意見修改影片，共 ${k} 則。\n\n開始前：\n- 先在專案資料夾找到對應的影片和製作檔，確認版本相同。\n- 時間點是留言的人按暫停的位置，要改的內容可能在前後幾秒，請先看那一段的畫面和旁白。\n- 先逐則列出打算怎麼改，意見不清楚的先問我，等我確認後再動手。\n\n修改時：\n- 只改意見提到的地方，其他畫面、旁白和字幕維持原樣。\n- 保留原檔，另存成新版本。\n- 需要重錄配音、重新生圖或花費點數時，先告訴我用量，等我同意。\n\n完成後：照編號逐則回報改了什麼、新的時間點，以及沒有改的原因。\n\n${body}`.trim() + '\n';
 }
