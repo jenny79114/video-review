@@ -22,12 +22,9 @@ function player(file, onfail) { // 官方 API 直接播放；播不了就改用�
   v.addEventListener('error', () => { box.replaceChildren(el('iframe', { src: `https://drive.google.com/file/d/${encodeURIComponent(file)}/preview`, allow: 'fullscreen', title: '影片' })); onfail?.(); }, { once: true });
   box.append(v); return { box, v };
 }
-const chapterName = s => { // 章節名稱前面的編號不顯示：一、 1. 第一章
-  const N = '(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]|\\d{1,2})', m = new RegExp(`^第\\s*${N}\\s*[章節課集段][\\s、：:.．｜|-]*(.+)$`).exec(s) || new RegExp(`^${N}\\s*(?:[、．)）：:]|\\.(?!\\d))\\s*(.+)$`).exec(s) || /^[一二三四五六七八九十]{1,3}\s+(.+)$/.exec(s); return m ? m[1] : s;
-};
 function chapters(l, v, noplay) { // 章節目錄：點了就從那一章開始播；目前那一章會反黑，真的在播才寫「播放中」
   const go = t => { if (v.error || !v.isConnected || isNaN(v.duration) && v.networkState === 3) return noplay?.(t); v.currentTime = t; v.play().catch(() => {}); };
-  const b = l.map(c => el('button', { type: 'button', onclick: () => go(c.t) }, el('small', {}, fmt(c.t)), el('b', {}, chapterName(c.name)), el('em', {}, '播放中')));
+  const b = l.map(c => el('button', { type: 'button', onclick: () => go(c.t) }, el('small', {}, fmt(c.t)), el('b', {}, c.name), el('em', {}, '播放中')));
   const box = el('div.chaps', {}, b), mark = () => { const k = l.findLastIndex(c => c.t <= v.currentTime + .05); box.classList.toggle('playing', !v.paused && !v.ended); b.forEach((x, i) => { x.classList.toggle('on', i === k); i === k ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'); }); };
   ['timeupdate', 'seeking', 'play', 'pause', 'ended'].forEach(e => v.addEventListener(e, mark)); mark(); return box;
 }
