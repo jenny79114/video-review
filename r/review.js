@@ -5,7 +5,7 @@ const chapterAt = (v, t) => [...v.chapters].reverse().find(c => c.t <= t);
 async function load(first) {
   const k = route()[0]; if (!k) return fail('這個連結不完整，請向影片負責人要一次連結');
   try { D = await api('看', { k }); D.k = k; } catch (e) { if (first) fail(e.message); return; }
-  $('#pj').textContent = D.project.name; document.title = D.project.name + ' 影片確認'; $('#due').textContent = D.project.due ? dueText(D.project.due) + '前請協助確認' : '';
+  $('#pj').textContent = sp(D.project.name); document.title = sp(D.project.name) + ' 影片確認'; $('#due').textContent = D.project.due ? dueText(D.project.due) + '前請協助確認' : '';
   first ? show() : cur && refresh();
 }
 const fail = m => $('#m').replaceChildren(el('div.empty', {}, el('h2', {}, '打不開這個頁面'), el('p', {}, m)));
