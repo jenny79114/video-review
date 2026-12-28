@@ -35,7 +35,7 @@ function refresh() {
   $('#st').textContent = `V${verN}，${v.status}`;
   const a = v.approvals.filter(x => x.n === verN); $('#ap').replaceChildren(...a.map(x => el('p.ok', {}, `${x.name} 已確認 V${x.n}，${when(x.created)}`)));
   const cs = v.comments.filter(c => c.n === verN), own = mine(), open = verN === v.versions[0].n && v.status !== '已定案', out = []; let last;
-  for (const c of cs) { const h = chapterAt(v, c.t), ch = h && chapterName(h.name); if (ch && ch !== last) out.push(el('p.chap', {}, last = ch));
+  for (const c of cs) { const ch = chapterAt(v, c.t)?.name; if (ch && ch !== last) out.push(el('p.chap', {}, last = ch));
     out.push(el('article.cm', {}, el('header', {}, el('button', { type: 'button', onclick: () => seek(c.t) }, el('time', {}, fmt(c.t))), el('b', {}, c.name), el(c.done ? 'span.ok' : 'span.mut', {}, (c.edited ? '已編輯，' : '') + (c.done ? '已處理' : '等待修改'))), el('p', {}, c.body), c.reply && el('p.re', {}, '回覆：' + c.reply), open && !c.done && own[c.id] && el('button.link', { type: 'button', onclick: () => compose(c) }, '編輯'))); }
   $('#list').replaceChildren(...(out.length ? out : [el('p.mut', { style: 'padding:14px 0' }, verN === v.versions[0].n && v.status !== '已定案' ? '還沒有留言，看到要調整的地方就按「暫停並留言」' : '這一版沒有留言')]));
 }
