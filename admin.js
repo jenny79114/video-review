@@ -1,0 +1,82 @@
+// 管理後台：網址 #todo #projects #p-專案id #v-影片id #notes #archive
+let D, V, filter = { p: '', s: '' };
+const call = async (a, d = {}) => { try { return await api(a, { ...d, s: keep.get('s') || 'x' }); } catch (e) { if (e.login) { keep.set('s', ''); login(); } throw e; } };
+const act = async (a, d, msg) => { try { await call(a, d); await load(); msg && toast(msg); } catch (e) { toast(e.message); } };
+const save = (a, d, msg) => call(a, d).then(async r => { await load(); msg && toast(msg); return r; });
+const P = id => D.projects.find(p => p.id === id), top1 = v => v.versions[0], url = (p, v) => new URL('r/', location.href.split('#')[0]).href + '#' + p.k + (v ? '/' + v.id : '');
+const live = v => !v.hidden && P(v.project) && !P(v.project).archived && top1(v), openC = v => v.comments.filter(c => !c.done && c.n === top1(v).n), okd = v => v.approvals.filter(a => a.n === top1(v).n);
+function login() {
+  $('nav').hidden = true; const err = el('p.err', { role: 'alert' });
+  $('#m').replaceChildren(el('form.login', { onsubmit: async e => { e.preventDefault(); err.textContent = ''; const b = e.submitter; b && (b.disabled = true); try { keep.set('s', (await api('登入', { password: $('#pw').value })).s); await load(); } catch (x) { err.textContent = x.message; } b && (b.disabled = false); } },
+    el('h1', { style: 'font-size:32px' }, '影片確認中心'), el('label', { style: 'margin-top:28px' }, '後台密碼', el('input', { id: 'pw', type: 'password', required: true, autocomplete: 'current-password' })), el('button.btn', { type: 'submit' }, '登入'), err));
+}
+async function load() { D = await call('全部'); $('nav').hidden = false; draw(); }
+function groups() {
+  const g = { edit: [], ok: [], wait: [] };
+  for (const v of D.videos.filter(live)) if (v.status === '修改中') g.edit.push(v); else if (v.status === '待確認') (okd(v).length ? g.ok : g.wait).push(v);
+  for (const k in g) g[k].sort((a, b) => (P(a.project).due || '9').localeCompare(P(b.project).due || '9') || a.updated - b.updated); return g;
+}
+function draw() {
+  const h = location.hash.slice(1) || 'todo', g = groups(), n = g.edit.length + g.ok.length + g.wait.length; $('#cnt').hidden = !n; $('#cnt').textContent = n; V = null;
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + (/^[pv]-/.test(h) ? 'projects' : h)));
+  const out = h.startsWith('p-') ? project(P(h.slice(2))) : h.startsWith('v-') ? video(D.videos.find(v => v.id === h.slice(2))) : h === 'projects' ? projects() : h === 'notes' ? notes() : h === 'archive' ? archive() : todo(g, n);
+  $('#m').replaceChildren(...[out].flat());
+}
+const head = (t, sub, ...btn) => el('div.head', {}, el('div', {}, el('h1', {}, t), sub && el('p.mut', {}, sub)), el('div.acts', {}, btn));
+const none = (t, p, b) => el('div.empty', {}, el('h2', {}, t), el('p', {}, p), b);
+const row = (v, a, b, btn) => el('div.row', {}, el('a', { href: '#v-' + v.id }, cover(top1(v).file)), el('div', {}, el('a', { href: '#v-' + v.id }, el('h3', {}, v.title)), el('p.mut', {}, `${P(v.project).name}，V${top1(v).n}`)), el('div', {}, el('p', {}, a), el('p.mut', {}, b)), btn);
+const dueOf = v => P(v.project).due ? '截止 ' + dueText(P(v.project).due) : '沒有設截止日';
+function late(v) { const s = P(v.project).due; if (!s) return false; const [y, m, d] = s.split('-'); return new Date(y, m - 1, +d + 1) - Date.now() < 2 * 864e5; }
+function todo(g, n) {
+  if (!D.projects.length) return [head('待處理'), none('先建立第一個專案', '一個專案放一組要一起確認的影片，只有一支也可以', newP())];
+  if (!n) return [head('待處理', '', newV()), none('目前沒有要處理的影片', '主管留言或確認後，會出現在這裡')];
+  const sec = (t, l, f, c = '') => l.length > 0 && el('section', {}, el('h2', { className: c }, t, el('span', {}, l.length + ' 支')), l.map(f));
+  return [head(`有 ${n} 支影片要處理`, '', newV()),
+    sec('有留言，等您修改', g.edit, v => { const c = openC(v), l = c.reduce((m, x) => Math.max(m, x.created), 0); return row(v, c.length ? c.length + ' 則還沒處理' : '留言都處理好了', c.length ? when(l) : '可以上傳新版了', el('a.btn', { href: '#v-' + v.id }, c.length ? '看留言' : '打開影片')); }, 'warn'),
+    sec('主管已確認，等您設為定案', g.ok, v => row(v, okd(v).map(a => a.name).join('、') + ' 確認無誤', when(okd(v)[0].created), el('button.btn', { type: 'button', onclick: () => final(v) }, '設為定案'))),
+    sec('等主管確認', g.wait, v => row(v, when(top1(v).created) + ' 上架', el(late(v) ? 'span.warn' : 'span', {}, dueOf(v)), el('button.btn.ghost', { type: 'button', onclick: () => copy(url(P(v.project), v), '連結複製好了') }, '複製連結')))].filter(Boolean);
+}
+const count = p => { const l = D.videos.filter(v => v.project === p.id && !v.hidden), c = s => l.filter(v => v.status === s).length; return l.length ? [['待確認', c('待確認')], ['修改中', c('修改中')], ['已定案', c('已定案')]].filter(x => x[1]).map(x => `${x[0]} ${x[1]} 支`).join('，') : '還沒有影片'; };
+const tile = p => { const v = D.videos.filter(v => v.project === p.id && !v.hidden).sort((a, b) => b.updated - a.updated)[0]; return el('div.tile', {}, el('a', { href: '#p-' + p.id }, cover(v && top1(v)?.file), el('h3', {}, p.name)), el('p.mut', {}, count(p)), p.due && el('p.mut', {}, '截止 ' + dueText(p.due)), el('div.acts', {}, p.archived ? el('button.btn.ghost', { type: 'button', onclick: () => act('封存專案', { id: p.id, on: false }, '專案已經移回來') }, '移回專案') : el('button.btn.ghost', { type: 'button', onclick: () => copy(url(p), '主管連結複製好了') }, '複製主管連結'))); };
+function projects() { const l = D.projects.filter(p => !p.archived); return [head('專案', '', newP()), l.length ? el('div.grid', {}, l.map(tile)) : none('還沒有專案', '一個專案放一組要一起確認的影片', newP())]; }
+function archive() { const l = D.projects.filter(p => p.archived); return [head('已封存', '封存後主管連結會停用，影片和留言都還在'), l.length ? el('div.grid', {}, l.map(tile)) : none('還沒有封存的專案', '專案結束後，可以在專案頁按「封存」')]; }
+function project(p) {
+  if (!p) return none('找不到這個專案', '可能已經移除', el('a.btn', { href: '#projects' }, '看所有專案'));
+  const l = D.videos.filter(v => v.project === p.id && top1(v)), a = l.filter(v => !v.hidden), b = l.filter(v => v.hidden);
+  const r = v => row(v, el(v.status === '修改中' ? 'span.warn' : v.status === '已定案' ? 'span.ok' : 'span', {}, v.hidden ? '已下架' : v.status), openC(v).length ? openC(v).length + ' 則還沒處理' : '沒有待處理的留言', v.hidden ? el('button.btn.ghost', { type: 'button', onclick: () => act('下架', { id: v.id, on: false }, '重新上架了') }, '重新上架') : el('a.btn.ghost', { href: '#v-' + v.id }, '打開影片'));
+  return [head(p.name, p.due ? '截止 ' + dueText(p.due) : '沒有設截止日', newV(p), !p.archived && el('button.btn.ghost', { type: 'button', onclick: () => copy(url(p), '主管連結複製好了') }, '複製主管連結')),
+    a.length ? el('div', {}, a.map(r)) : none('還沒有影片', '先把影片放到雲端硬碟，再把連結貼過來', newV(p)), b.length > 0 && el('section', {}, el('h2', {}, '已下架', el('span', {}, b.length + ' 支')), b.map(r)),
+    el('section', {}, el('div.acts', {}, el('button.link', { type: 'button', onclick: () => editP(p) }, '改名稱或截止日'), el('button.link', { type: 'button', onclick: () => ask('更換主管連結', [], '更換連結', () => save('更換連結', { id: p.id }, '新的主管連結可以複製了'), '舊連結會馬上失效，記得把新連結傳給主管') }, '更換主管連結'), el('button.link', { type: 'button', onclick: () => act('封存專案', { id: p.id, on: !p.archived }, p.archived ? '專案已經移回來' : '專案封存了') }, p.archived ? '移回專案' : '封存')))].filter(Boolean);
+}
+const pf = p => [{ id: 'name', label: '專案名稱', required: true, max: 60, value: p?.name }, { id: 'due', label: '截止日，可以不填', type: 'date', value: p?.due }];
+const newP = () => el('button.btn', { type: 'button', onclick: () => ask('新增專案', pf(), '建立專案', async o => { const r = await save('新增專案', o); location.hash = 'p-' + r.id; }) }, '新增專案');
+const editP = p => ask('編輯專案', pf(p), '儲存', o => save('編輯專案', { ...o, id: p.id }, '儲存好了'));
+const link = [{ id: 'link', label: '雲端硬碟的影片連結', required: true, placeholder: 'https://drive.google.com/file/d/…' }, { id: 'share', type: 'checkbox', value: true, label: '把這支影片設為「知道連結的任何人都能檢視」，主管才看得到' }];
+const newV = p => el('button.btn', { type: 'button', onclick: () => { const l = D.projects.filter(x => !x.archived); if (!l.length) return toast('請先新增專案');
+  ask('新增影片', [!p && { id: 'project', label: '專案', type: 'select', options: l.map(x => [x.id, x.name]) }, { id: 'title', label: '影片名稱', required: true, max: 80 }, ...link].filter(Boolean), '上架', async o => { const r = await save('上架', { project: p?.id, ...o }, '影片上架了'); location.hash = 'v-' + r.id; }); } }, '新增影片');
+const final = v => ask('設為定案', [], `V${top1(v).n} 定案`, () => save('狀態', { id: v.id, status: '已定案' }, '已經定案'), openC(v).length ? `還有 ${openC(v).length} 則留言沒處理，定案後主管不能再留言` : '定案後主管不能再留言，之後還是可以重新開放');
+function video(v) {
+  if (!v) return none('找不到這支影片', '可能已經移除', el('a.btn', { href: '#projects' }, '看所有專案'));
+  const p = P(v.project), t = top1(v), x = player(t.file), old = [...new Set(v.comments.map(c => c.n))].filter(n => n !== t.n).sort((a, b) => b - a); V = x.v;
+  const cs = n => v.comments.filter(c => c.n === n).map(c => el('article.cm', {}, el('header', {}, el('button', { type: 'button', onclick: () => { V.currentTime = c.t; } }, el('time', {}, fmt(c.t))), el('b', {}, c.name), el('span.mut', {}, when(c.created))), el('p', {}, c.body), c.reply && el('p.re', {}, '回覆：' + c.reply),
+    el('div', {}, el('button.link', { type: 'button', onclick: () => act('已處理', { id: c.id, on: !c.done }) }, c.done ? '改回沒處理' : '標記已處理'), el('button.link', { type: 'button', onclick: () => ask('回覆 ' + c.name, [{ id: 'reply', label: c.body, type: 'textarea', max: 1000, value: c.reply }], '送出回覆', o => save('回覆', { id: c.id, reply: o.reply }, '回覆好了')) }, c.reply ? '改回覆' : '回覆'), c.done && el('span.ok', { style: 'font-size:15px' }, '已處理'))));
+  const now = cs(t.n);
+  return el('div.stage', {}, el('div', {}, el('p', {}, el('a.link', { href: '#p-' + p.id }, p.name)), el('h2', { style: 'font-size:28px;margin:0 0 16px' }, v.title, el('span', { style: 'font-weight:400;font-size:17px;margin-left:12px', className: v.status === '修改中' ? 'warn' : v.status === '已定案' ? 'ok' : 'mut' }, `V${t.n}，${v.status}`)), x.box,
+    v.chapters.length > 0 && el('div.chaps', {}, v.chapters.map(c => el('button', { type: 'button', onclick: () => { V.currentTime = c.t; } }, el('small', {}, fmt(c.t)), c.name))),
+    el('div.bar', {}, el('button.btn', { type: 'button', onclick: () => ask(`換成 V${t.n + 1}`, link, '更新影片', o => save('上架', { ...o, id: v.id }, `V${t.n + 1} 上架了`), '更新後狀態會回到「待確認」，舊版和留言都會留著') }, '換成新版'), v.status === '已定案' ? el('button.btn.ghost', { type: 'button', onclick: () => act('狀態', { id: v.id, status: '修改中' }, '重新開放修改') }, '重新開放修改') : el('button.btn.ghost', { type: 'button', onclick: () => final(v) }, '設為定案'), el('button.btn.ghost', { type: 'button', onclick: () => copy(url(p, v), '連結複製好了') }, '複製連結')),
+    okd(v).map(a => el('p.ok', {}, `${a.name} 已確認 V${a.n}，${when(a.created)}`)),
+    el('div.acts', { style: 'margin-top:14px' }, el('button.link', { type: 'button', onclick: () => ask('名稱和章節', [{ id: 'title', label: '影片名稱', required: true, max: 80, value: v.title }, { id: 'ch', label: '章節，一行一個，前面寫時間', type: 'textarea', rows: 7, value: v.chapters.map(c => fmt(c.t) + ' ' + c.name).join('\n'), placeholder: '00:00 開場\n03:39 第二章' }], '儲存', o => {
+      const ch = o.ch.split('\n').map(s => s.trim()).filter(Boolean).map(s => { const m = /^(\S+)\s+(.+)$/.exec(s), t = m ? parseTime(m[1]) : NaN; if (isNaN(t)) throw new Error('這一行看不懂：' + s); return { t, name: m[2] }; }); return save('編輯影片', { id: v.id, title: o.title, chapters: ch }, '儲存好了'); }) }, '改名稱或章節'), el('button.link', { type: 'button', onclick: () => act('下架', { id: v.id, on: !v.hidden }, v.hidden ? '重新上架了' : '影片下架了') }, v.hidden ? '重新上架' : '下架')),
+    el('section', {}, el('h2', {}, '歷次版本'), v.versions.map(o => el('div.cm', {}, el('header', {}, el('b', {}, 'V' + o.n), el('a.link', { href: `https://drive.google.com/file/d/${encodeURIComponent(o.file)}/view`, target: '_blank', rel: 'noopener', style: 'min-height:0' }, o.name), el('span.mut', {}, when(o.created))))))),
+    el('div.panel', {}, el('header', {}, el('h2', {}, '留言'), el('span.sp'), now.length > 0 && el('button.link', { type: 'button', onclick: () => copy(v.comments.filter(c => c.n === t.n && !c.done).map(c => `${fmt(c.t)} ${c.name}：${c.body}`).join('\n') || '沒有待處理的留言', '待處理的留言複製好了') }, '複製待處理')), now.length ? now : el('p.mut', {}, `V${t.n} 還沒有留言`), old.map(n => el('details', { style: 'margin-top:20px' }, el('summary', {}, `V${n} 的留言，${v.comments.filter(c => c.n === n).length} 則`), cs(n)))));
+}
+function notes() {
+  const l = D.videos.flatMap(v => v.comments.map(c => ({ ...c, v, p: P(v.project) }))).filter(c => (!filter.p || c.p.id === filter.p) && (!filter.s || !!c.done === (filter.s === 'done'))).sort((a, b) => b.created - a.created);
+  const sel = (k, o, n) => el('select', { 'aria-label': n, onchange: e => { filter[k] = e.target.value; draw(); } }, o.map(([a, b]) => el('option', { value: a, selected: filter[k] === a }, b)));
+  return [head('修改總表', '所有專案的留言都在這裡', el('a.btn.ghost', { href: D.sheet, target: '_blank', rel: 'noopener' }, '打開試算表')), el('div.filter', {}, sel('p', [['', '所有專案'], ...D.projects.map(p => [p.id, p.name])], '專案'), sel('s', [['', '全部留言'], ['open', '還沒處理'], ['done', '已處理']], '狀態')),
+    l.length ? el('div.scroll', {}, el('table', {}, el('thead', {}, el('tr', {}, ['專案', '影片', '時間點', '意見', '姓名', '狀態', '留言時間'].map(x => el('th', {}, x)))), el('tbody', {}, l.map(c => el('tr', {}, el('td', {}, c.p.name), el('td', {}, el('a.link', { href: '#v-' + c.v.id }, `${c.v.title} V${c.n}`)), el('td', {}, fmt(c.t)), el('td', {}, c.body), el('td', {}, c.name), el(c.done ? 'td.ok' : 'td.warn', {}, c.done ? '已處理' : '還沒處理'), el('td', {}, when(c.created))))))) : none('沒有符合的留言', '換個篩選條件看看')];
+}
+addEventListener('hashchange', () => { if (D && keep.get('s')) { draw(); scrollTo(0, 0); } });
+$('#out').onclick = () => { keep.set('s', ''); D = null; login(); };
+keep.get('s') ? load().catch(e => { if (!e.login) $('#m').replaceChildren(none('暫時連不上', e.message, el('button.btn', { type: 'button', onclick: () => location.reload() }, '再試一次'))); }) : login();
+setInterval(() => { if (!document.hidden && D && !$('dialog') && !/^#v-/.test(location.hash) && document.activeElement?.tagName !== 'SELECT') load().catch(() => {}); }, 60000);
