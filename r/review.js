@@ -1,5 +1,5 @@
 // 主管端：網址 #連結碼 或 #連結碼/影片id
-let D, cur, verN, V; const route = () => location.hash.slice(1).split('/');
+let D, cur, verN, V, ch; const route = () => location.hash.slice(1).split('/');
 const now = () => V && !V.error && V.isConnected ? V.currentTime : NaN;
 const chapterAt = (v, t) => [...v.chapters].reverse().find(c => c.t <= t);
 async function load(first) {
@@ -19,15 +19,15 @@ function show() {
 const vid = () => D.videos.find(x => x.id === cur);
 function stage() {
   const v = vid(), k = route()[0], top = v.versions[0].n, ver = v.versions.find(x => x.n === verN), live = verN === top && v.status !== '已定案';
-  const p = player(ver.file, () => { $('#cap')?.replaceChildren('寫留言'); toast('影片改用雲端硬碟播放，留言時請自己填時間'); }); V = p.v;
+  const p = player(ver.file, () => { $('#cap')?.replaceChildren('寫留言'); toast('影片改用雲端硬碟播放，留言時請自己填時間'); }); V = p.v; ch = chapters(v.chapters, seek);
   V.addEventListener('timeupdate', tick); V.addEventListener('seeked', tick);
   $('#m').replaceChildren(el('div.stage', {},
     el('div', {}, D.videos.length > 1 && el('p', {}, el('a.link', { href: '#' + k }, '所有影片')), el('h2', { style: 'font-size:28px;margin:0 0 16px' }, v.title, ' ', el('span.mut', { id: 'st', style: 'font-weight:400;font-size:17px' })),
-      p.box, v.chapters.length > 0 && el('div.chaps', { id: 'ch' }, v.chapters.map(c => el('button', { type: 'button', 'data-t': c.t, onclick: () => seek(c.t) }, el('small', {}, fmt(c.t)), c.name))),
+      p.box, v.chapters.length > 0 && ch.box,
       live ? el('div.bar', {}, el('button.btn', { id: 'cap', type: 'button', onclick: () => compose() }, '暫停並留言 00:00'), el('button.btn.ghost', { type: 'button', onclick: approve }, '這一版確認無誤'))
         : el('p.mut', { style: 'margin-top:20px' }, v.status === '已定案' ? '這支影片已經定案' : `這是舊的 V${verN}，留言請切回 V${top}`), el('div', { id: 'ap' })),
     el('div.panel', {}, el('header', {}, el('h2', {}, '留言'), el('span.sp'), v.versions.length > 1 && el('select', { id: 'ver', 'aria-label': '版本', onchange: e => { verN = +e.target.value; stage(); } }, v.versions.map(x => el('option', { value: x.n, selected: x.n === verN }, `V${x.n}${x.n === top ? ' 最新版' : ''}`)))), el('div', { id: 'list' }))));
-  refresh();
+  refresh(); tick();
 }
 function refresh() {
   const v = vid(); if (!v) return show(); if (!$('#list')) return;
@@ -39,7 +39,7 @@ function refresh() {
     out.push(el('article.cm', {}, el('header', {}, el('button', { type: 'button', onclick: () => seek(c.t) }, el('time', {}, fmt(c.t))), el('b', {}, c.name), el(c.done ? 'span.ok' : 'span.mut', {}, (c.edited ? '已編輯，' : '') + (c.done ? '已處理' : '等待修改'))), el('p', {}, c.body), c.reply && el('p.re', {}, '回覆：' + c.reply), open && !c.done && own[c.id] && el('button.link', { type: 'button', onclick: () => compose(c) }, '編輯'))); }
   $('#list').replaceChildren(...(out.length ? out : [el('p.mut', { style: 'padding:14px 0' }, verN === v.versions[0].n && v.status !== '已定案' ? '還沒有留言，看到要調整的地方就按「暫停並留言」' : '這一版沒有留言')]));
 }
-function tick() { const t = now(), b = $('#cap'); if (b && !isNaN(t)) b.textContent = '暫停並留言 ' + fmt(t); const c = chapterAt(vid(), t || 0); document.querySelectorAll('#ch button').forEach(x => x.classList.toggle('on', c && +x.dataset.t === c.t)); }
+function tick() { const t = now(), b = $('#cap'); if (b && !isNaN(t)) b.textContent = '暫停並留言 ' + fmt(t); ch?.mark(t || 0); }
 function seek(t) { if (isNaN(now())) return toast('請在播放器上拉到 ' + fmt(t)); V.currentTime = t; $('.player').scrollIntoView({ block: 'nearest' }); }
 let draft = ''; // 沒送出就關掉時，先留著打到一半的字
 const mine = () => { try { return JSON.parse(keep.get('mine')) || {}; } catch { return {}; } }; // 這個瀏覽器送出的留言，才有編輯用的 key
