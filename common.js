@@ -28,7 +28,7 @@ const chapterName = s => { // 章節名稱前面的編號不顯示：一、 1. �
 function chapters(l, v, noplay) { // 章節目錄：點了就從那一章開始播；目前那一章會反黑，真的在播才寫「播放中」
   const go = t => { if (v.error || !v.isConnected || isNaN(v.duration) && v.networkState === 3) return noplay?.(t); v.currentTime = t; v.play().catch(() => {}); };
   const b = l.map(c => el('button', { type: 'button', onclick: () => go(c.t) }, el('i', { ariaHidden: 'true' }, el('s')), el('span', {}, el('b', {}, chapterName(c.name)), el('small', {}, fmt(c.t))), el('em', {}, '播放中')));
-  const box = el('div.chaps', { style: `--rows:${Math.ceil(l.length / 2)}` }, b), mark = () => { const k = l.findLastIndex(c => c.t <= v.currentTime + .05); box.classList.toggle('playing', !v.paused && !v.ended); b.forEach((x, i) => { x.classList.toggle('on', i === k); i === k ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'); }); };
+  const box = el('div.chaps', {}, b), mark = () => { const k = l.findLastIndex(c => c.t <= v.currentTime + .05); box.classList.toggle('playing', !v.paused && !v.ended); b.forEach((x, i) => { x.classList.toggle('on', i === k); i === k ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'); }); };
   ['timeupdate', 'seeking', 'play', 'pause', 'ended'].forEach(e => v.addEventListener(e, mark)); mark(); return box;
 }
 let toastT; function toast(m) { let t = $('#toast'); if (!t) document.body.append(t = el('div', { id: 'toast', role: 'status' })); t.textContent = m; t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3200); }
