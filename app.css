@@ -33,3 +33,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;v
 @media(max-width:940px){.stage{grid-template-columns:minmax(0,1fr)}.panel{margin-top:36px}.row{grid-template-columns:112px minmax(0,1fr);gap:8px 16px}.row>:nth-child(3),.row>:nth-child(4){grid-column:2}.row .cover{grid-row:1/4;align-self:start}}
 @media(max-width:600px){main{padding:28px 16px 72px}nav>div{padding:0 16px;gap:22px}body.admin nav b{display:none}.row>.btn{justify-self:start}.bar .btn{flex:1 1 auto}.chaps{margin-inline:-10px}.chaps button{padding-inline:10px}body:not(.admin) .player{border-radius:0;margin-inline:-16px}section>h2 span{white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 主管確認頁：左邊影片、按鈕、留言，右邊章節（.rv 只有主管頁有，後台不受影響） */
+.rv{grid-template-columns:minmax(0,1fr) 372px;grid-template-areas:"top top" "vid toc" "cm toc";grid-template-rows:auto auto 1fr}.rv.solo{grid-template-columns:minmax(0,960px);grid-template-areas:"top" "vid" "cm";justify-content:center}
+.rv .top{grid-area:top;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:18px}.rv .top>p{flex:1 0 100%}.rv .top h2{font-size:28px;flex:1 1 auto}
+.rv .meta{display:flex;align-items:center;gap:14px}.rv .meta select{min-height:44px;border:1px solid var(--line);border-radius:12px;background-color:var(--bg);padding:0 12px}
+.rv .vid{grid-area:vid}.rv #ap:not(:empty){margin:0 0 18px}.rv .panel{grid-area:cm;border-top:1px solid var(--line);padding-top:26px;margin-top:8px}.rv .panel h2{font-size:20px}
+.rv .toc{grid-area:toc;background:var(--soft);border-radius:18px;padding:20px 12px 12px}.toc h2{font-size:20px;padding:0 12px 10px}.rv .toc .chaps{margin:0}.rv .toc .chaps button{padding:10px 12px;gap:14px}.toc .chaps b{word-break:keep-all}.rv .toc .chaps .on{background:#fff;box-shadow:0 1px 6px #0000000f}.rv .toc .chaps.playing .on em{display:none}
+@media(hover:hover){.rv .toc .chaps button:hover{background:#fff}}
+@media(max-width:940px){.rv,.rv.solo{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "vid" "toc" "cm";grid-template-rows:none}.rv.solo{grid-template-areas:"top" "vid" "cm"}.rv .panel{margin-top:32px}}
