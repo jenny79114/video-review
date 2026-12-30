@@ -13,7 +13,7 @@ function show() {
   const [k, id] = route(), v = id ? D.videos.find(x => x.id === id) : D.videos.length === 1 ? D.videos[0] : null; V = null; scrollTo(0, 0);
   if (!D.videos.length) return fail('這個專案還沒有要確認的影片');
   if (!v) { cur = null; return $('#m').replaceChildren(el('div.head', {}, el('div', {}, el('h1', {}, D.project.name), el('p.mut', {}, `有 ${D.videos.length} 支影片`))),
-    el('div.grid', {}, D.videos.map(x => el('div.tile', {}, el('a', { href: `#${k}/${x.id}` }, cover(x.versions[0].file), el('h3', {}, x.title), el('p.mut', {}, `V${x.versions[0].n}，${x.status}`)))))); }
+    el('div.grid', {}, D.videos.map(x => el('div.tile', {}, el('a', { href: `#${k}/${x.id}` }, cover(x.versions[0].file), el('h3', {}, x.title), el('p.mut', {}, `${lab(x, x.versions[0].n)}，${x.status}`)))))); }
   cur = v.id; verN = v.versions[0].n; stage();
 }
 const vid = () => D.videos.find(x => x.id === cur);
@@ -22,19 +22,19 @@ function stage() {
   const p = player(ver.file, () => { $('#cap')?.replaceChildren('寫留言'); toast('影片改用雲端硬碟播放，留言時請自己填時間'); }); V = p.v;
   V.addEventListener('timeupdate', tick); V.addEventListener('seeked', tick);
   $('#m').replaceChildren(el(v.chapters.length ? 'div.stage.rv' : 'div.stage.rv.solo', {},
-    el('div.top', {}, D.videos.length > 1 && el('p', {}, el('a.link', { href: '#' + k }, '所有影片')), el('h2', {}, v.title, ' ', ''), el('div.meta', {}, el('span.mut', { id: 'st' }), v.versions.length > 1 && el('select', { id: 'ver', 'aria-label': '版本', onchange: e => { verN = +e.target.value; stage(); } }, v.versions.map(x => el('option', { value: x.n, selected: x.n === verN }, `V${x.n}${x.n === top ? ' 最新版' : ''}`))))),
+    el('div.top', {}, D.videos.length > 1 && el('p', {}, el('a.link', { href: '#' + k }, '所有影片')), el('h2', {}, v.title, ' ', ''), el('div.meta', {}, el('span.mut', { id: 'st' }), v.versions.length > 1 && el('select', { id: 'ver', 'aria-label': '版本', onchange: e => { verN = +e.target.value; stage(); } }, v.versions.map(x => el('option', { value: x.n, selected: x.n === verN }, `${lab(v, x.n)}${x.n === top ? ' 最新版' : ''}`))))),
     el('div.vid', {}, p.box,
       live ? el('div.bar', {}, el('button.btn', { id: 'cap', type: 'button', onclick: () => compose() }, '暫停並留言 00:00'), el('button.btn.ghost', { type: 'button', onclick: approve }, '這一版確認無誤'))
-        : el('p.mut', { style: 'margin:20px 0' }, v.status === '已定案' ? '這支影片已經定案' : `這是舊的 V${verN}，留言請切回 V${top}`), el('div', { id: 'ap' })),
+        : el('p.mut', { style: 'margin:20px 0' }, v.status === '已定案' ? '這支影片已經定案' : `這是舊的 ${lab(v, verN)}，留言請切回 ${lab(v, top)}`), el('div', { id: 'ap' })),
     v.chapters.length > 0 && el('aside.toc', {}, el('h2', {}, '章節'), chapters(v.chapters, V, seek)),
     el('div.panel', {}, el('h2', {}, '留言'), el('div', { id: 'list' }))));
   refresh(); tick();
 }
 function refresh() {
   const v = vid(); if (!v) return show(); if (!$('#list')) return;
-  if (v.versions[0].n > verN && !$('#new') && $('#cap')) $('.bar').before(el('div.box', { id: 'new', style: 'margin-top:18px' }, `影片已經更新到 V${v.versions[0].n}`, el('div.acts', {}, el('button.btn', { type: 'button', onclick: () => { verN = vid().versions[0].n; stage(); } }, '看新版'))));
-  $('#st').textContent = v.versions.length > 1 ? v.status : `V${verN}，${v.status}`;
-  const a = v.approvals.filter(x => x.n === verN); $('#ap').replaceChildren(...a.map(x => el('p.ok', {}, `${x.name} 已確認 V${x.n}，${when(x.created)}`)));
+  if (v.versions[0].n > verN && !$('#new') && $('#cap')) $('.bar').before(el('div.box', { id: 'new', style: 'margin-top:18px' }, `影片已經更新到 ${lab(v, v.versions[0].n)}`, el('div.acts', {}, el('button.btn', { type: 'button', onclick: () => { verN = vid().versions[0].n; stage(); } }, '看新版'))));
+  $('#st').textContent = v.versions.length > 1 ? v.status : `${lab(v, verN)}，${v.status}`;
+  const a = v.approvals.filter(x => x.n === verN); $('#ap').replaceChildren(...a.map(x => el('p.ok', {}, `${x.name} 已確認 ${lab(v, x.n)}，${when(x.created)}`)));
   const cs = v.comments.filter(c => c.n === verN), own = mine(), open = verN === v.versions[0].n && v.status !== '已定案', out = []; let last;
   for (const c of cs) { const ch = chapterAt(v, c.t)?.name; if (ch && ch !== last) out.push(el('p.chap', {}, last = ch));
     out.push(el('article.cm', {}, el('header', {}, el('button', { type: 'button', onclick: () => seek(c.t) }, el('time', {}, fmt(c.t))), el('b', {}, c.name), el(c.done ? 'span.ok' : 'span.mut', {}, (c.edited ? '已編輯，' : '') + (c.done ? '已處理' : '等待修改'))), el('p', {}, c.body), c.reply && el('p.re', {}, '回覆：' + c.reply), (boss() || open && !c.done && own[c.id]) && el('div', {}, open && !c.done && own[c.id] && el('button.link', { type: 'button', onclick: () => compose(c) }, '編輯'), el('button.link', { type: 'button', onclick: () => drop(c) }, '刪除')))); }
@@ -63,7 +63,7 @@ function drop(c) {
 }
 function approve() {
   const open = vid().comments.filter(c => c.n === verN && !c.done).length;
-  ask(`確認 V${verN} 無誤`, [{ id: 'name', label: '您的姓名', value: keep.get('name'), required: true, max: 40 }], '確認無誤', async o => { await api('確認', { k: route()[0], video: cur, n: verN, name: o.name }); keep.set('name', o.name.trim()); toast('已經記下您的確認'); load(); }, open ? `這一版還有 ${open} 則留言等待修改` : '會記下您的姓名、時間和版本');
+  ask(`確認 ${lab(vid(), verN)} 無誤`, [{ id: 'name', label: '您的姓名', value: keep.get('name'), required: true, max: 40 }], '確認無誤', async o => { await api('確認', { k: route()[0], video: cur, n: verN, name: o.name }); keep.set('name', o.name.trim()); toast('已經記下您的確認'); load(); }, open ? `這一版還有 ${open} 則留言等待修改` : '會記下您的姓名、時間和版本');
 }
 addEventListener('hashchange', () => { D && route()[0] === D.k ? show() : load(true); });
 load(true); setInterval(() => { if (!document.hidden && D) load(); }, 30000);
