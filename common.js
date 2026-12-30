@@ -7,6 +7,9 @@ const el = (tag, p = {}, ...kids) => { // 內容一律當純文字放入，不�
   for (const [k, v] of Object.entries(p)) if (v != null && v !== false) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && k !== 'list' ? e[k] = v : e.setAttribute(k, v === true ? '' : v);
   e.append(...kids.flat(9).filter(x => x != null && x !== false).map(x => x instanceof Node ? x : sp(x))); return e;
 };
+// 版本號照檔名最後的 v8 顯示，和本機檔案一致；檔名沒寫就用上傳順序，重複的後面加 -2
+const VER = /(^|[^A-Za-z0-9])[_\s-]*v(\d+(?:\.\d+)?)$/i, bare = f => String(f || '').replace(/\.[A-Za-z0-9]{2,4}$/, '').trim();
+const lab = (v, n) => { const b = x => VER.exec(bare(x.name))?.[2] || String(x.n), x = v.versions.find(x => x.n === n); if (!x) return 'v' + n; const k = v.versions.filter(y => y.n < n && b(y) === b(x)).length; return 'v' + b(x) + (k ? '-' + (k + 1) : ''); };
 const fmt = t => { t = Math.floor(t || 0); const p = x => String(x).padStart(2, '0'); return (t >= 3600 ? Math.floor(t / 3600) + ':' : '') + p(Math.floor(t / 60) % 60) + ':' + p(t % 60); };
 const parseTime = s => { s = String(s).trim().replace(/：/g, ':'); if (/^\d{3,4}$/.test(s)) s = s.slice(0, -2) + ':' + s.slice(-2); if (!/^\d+(:\d{1,2}){0,2}$/.test(s)) return NaN; return s.split(':').reduce((a, b) => a * 60 + +b, 0); };
 const when = ms => { const d = new Date(ms), n = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), k = Math.round((day(n) - day(d)) / 864e5), h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); return (k === 0 ? '今天 ' : k === 1 ? '昨天 ' : `${d.getMonth() + 1} 月 ${d.getDate()} 日 `) + h; };
